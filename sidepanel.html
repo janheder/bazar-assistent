@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bazar Asistent</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Bazar Asistent</h1>
+    <nav class="tabs" role="tablist">
+      <button id="tab-btn-listing" class="tab is-active" role="tab" aria-selected="true" aria-controls="tab-listing">Inzerát</button>
+      <button id="tab-btn-settings" class="tab" role="tab" aria-selected="false" aria-controls="tab-settings">Nastavení</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ INZERÁT ============ -->
+    <section id="tab-listing" class="panel" role="tabpanel" aria-labelledby="tab-btn-listing">
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Přidat fotky">
+        <strong>Přetáhni fotky sem</strong>
+        <span>nebo klikni a vyber (max <span id="photos-limit">6</span> fotek)</span>
+      </div>
+      <input id="file-input" type="file" accept="image/*" multiple hidden />
+
+      <div id="thumbs" class="thumbs" aria-live="polite"></div>
+
+      <label class="field">
+        <span>Upřesnění (nepovinné)</span>
+        <textarea id="note" rows="3" maxlength="2000"
+          placeholder="Značka, velikost, vady, důvod prodeje – co z fotek nepoznám"></textarea>
+      </label>
+
+      <button id="generate" class="btn btn-primary" disabled>Vygenerovat inzerát</button>
+      <p id="status" class="status" role="status"></p>
+
+      <div id="preview" class="preview" hidden>
+        <label class="field">
+          <span>Titulek <em id="title-count">0/50</em></span>
+          <input id="p-title" type="text" maxlength="50" />
+        </label>
+
+        <label class="field">
+          <span>Popis</span>
+          <textarea id="p-desc" rows="10"></textarea>
+        </label>
+
+        <div class="row">
+          <label class="field field-price">
+            <span>Cena (Kč)</span>
+            <input id="p-price" type="number" min="1" step="1" inputmode="numeric" />
+          </label>
+          <label class="check">
+            <input id="p-dohodou" type="checkbox" />
+            <span>Cena dohodou</span>
+          </label>
+        </div>
+        <p id="p-price-info" class="hint"></p>
+
+        <label class="field">
+          <span>Rubrika</span>
+          <input id="p-section" type="text" list="section-list" />
+          <datalist id="section-list"></datalist>
+        </label>
+
+        <label class="field">
+          <span>Kategorie</span>
+          <input id="p-category" type="text" />
+        </label>
+
+        <div id="p-uncertain" class="notice notice-warn" hidden></div>
+        <div id="p-warnings" class="notice notice-warn" hidden></div>
+
+        <label class="check">
+          <input id="p-auto-section" type="checkbox" checked />
+          <span>Vybrat rubriku a kategorii automaticky</span>
+        </label>
+        <p class="hint">Změna rubriky může stránku obnovit – vyplnění pak pokračuje samo.</p>
+        <label class="check">
+          <input id="p-attach-photos" type="checkbox" checked />
+          <span>Přiložit fotky do formuláře</span>
+        </label>
+
+        <button id="fill" class="btn btn-primary">Vyplnit Bazos</button>
+        <div id="report" class="report" hidden></div>
+      </div>
+    </section>
+
+    <!-- ============ NASTAVENÍ ============ -->
+    <section id="tab-settings" class="panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+      <label class="field">
+        <span>DeepSeek API klíč</span>
+        <input id="s-apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+      </label>
+      <div class="row">
+        <button id="verify" class="btn">Ověřit klíč</button>
+        <span id="verify-status" class="status inline"></span>
+      </div>
+
+      <hr />
+
+      <label class="field">
+        <span>Jméno do inzerátu</span>
+        <input id="s-name" type="text" autocomplete="name" />
+      </label>
+      <label class="field">
+        <span>Telefon</span>
+        <input id="s-phone" type="tel" autocomplete="tel" />
+      </label>
+      <label class="field">
+        <span>PSČ</span>
+        <input id="s-psc" type="text" inputmode="numeric" maxlength="6" placeholder="110 00" />
+      </label>
+      <label class="field">
+        <span>Počet fotek na inzerát</span>
+        <input id="s-photos" type="number" min="1" max="10" step="1" />
+      </label>
+
+      <hr />
+
+      <label class="check">
+        <input id="s-use-password" type="checkbox" />
+        <span>Vyplňovat heslo inzerátu</span>
+      </label>
+      <label class="field">
+        <span>Heslo inzerátu (pro pozdější úpravu)</span>
+        <input id="s-password" type="password" autocomplete="new-password" disabled />
+      </label>
+      <p class="hint">Heslo se ukládá jen lokálně v prohlížeči. Nechávej ho raději vypnuté.</p>
+
+      <label class="field">
+        <span>Šablona / styl popisu (nepovinné)</span>
+        <textarea id="s-template" rows="3" maxlength="1000"
+          placeholder="Např.: krátký úvod, pak odrážky se stavem a rozměry"></textarea>
+      </label>
+
+      <button id="save" class="btn btn-primary">Uložit nastavení</button>
+      <p id="save-status" class="status"></p>
+
+      <hr />
+      <button id="clear" class="btn btn-danger">Smazat klíč a všechna data</button>
+      <p class="hint">Fotky se nikam neukládají, drží se jen v paměti tohoto panelu.</p>
+    </section>
+  </main>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

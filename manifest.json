@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Bazar Asistent – Bazos.cz",
+  "version": "0.1.0",
+  "description": "Z fotek vygeneruje inzerát a vyplní formulář na Bazos.cz. Odeslání zůstává na tobě.",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage", "sidePanel"],
+  "host_permissions": [
+    "https://api.deepseek.com/*",
+    "*://*.bazos.cz/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Bazar Asistent"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.bazos.cz/*"],
+      "js": ["content/bazos.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
