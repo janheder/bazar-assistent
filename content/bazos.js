@@ -54,7 +54,7 @@
     return shared ? 40 + shared * 5 : 0;
   }
 
-  function matchOption(select, label) {
+  function matchOption(select, label, minScore = 40) {
     const target = normalize(label);
     if (!select || !target) return null;
 
@@ -68,7 +68,16 @@
         best = option;
       }
     }
-    return bestScore >= 40 ? best : null;
+    return bestScore >= minScore ? best : null;
+  }
+
+  function listOptions(select) {
+    if (!select) return [];
+    return [...select.options]
+      .filter((option) => option.value && option.value !== '0')
+      .map((option) => option.textContent.trim())
+      .filter(Boolean)
+      .slice(0, 200);
   }
 
   function setSelect(select, option) {
@@ -256,14 +265,16 @@
       }
     }
 
-    const option = matchOption(category, label);
+    const option = matchOption(category, label, 70);
     if (!option) {
       report.warnings.push(`Kategorie „${label}“ v nabídce není – vyber ji ručně.`);
+      report.availableCategories = listOptions(category);
       return;
     }
 
     if (changeMayReload(category)) {
       report.warnings.push('Kategorii vyber ručně (změna by mohla obnovit formulář).');
+      report.availableCategories = listOptions(category);
       return;
     }
 

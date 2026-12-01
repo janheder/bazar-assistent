@@ -5,6 +5,7 @@
 
 import { normalizeListing } from '../lib/deepseek.js';
 import { buildRequestBody, BAZOS_SECTIONS } from '../lib/prompt.js';
+import { findSection, findCategory, BAZOS_CATEGORIES } from '../lib/categories.js';
 
 let failed = 0;
 
@@ -81,6 +82,46 @@ try {
 }
 check('popis složený jen ze záruky vyhodí chybu', warrantyOnlyThrew);
 
+// --- rubriky a kategorie proti reálnému seznamu ---
+check('rubrika se najde i bez diakritiky', findSection('elektro') === 'Elektro');
+check('kategorie bez diakritiky se najde', findCategory('Auto', 'prislusenstvi') === 'Příslušenství');
+check('každá rubrika má kategorie', Object.values(BAZOS_CATEGORIES).every((list) => list.length > 0));
+
+const catOk = normalizeListing({
+  title: 'Diagnostika OBD',
+  description: 'Popis.',
+  section_label: 'Auto',
+  category_label: 'Příslušenství',
+});
+check('platná kategorie zůstane', catOk.categoryLabel === 'Příslušenství');
+check('platná kategorie bez varování', !catOk.warnings.some((w) => w.includes('Kategorie')));
+
+const catBad = normalizeListing({
+  title: 'Diagnostika OBD',
+  description: 'Popis.',
+  section_label: 'Auto',
+  category_label: 'Diagnostika',
+});
+check('vymyšlená kategorie → null', catBad.categoryLabel === null);
+check('vymyšlená kategorie → varování', catBad.warnings.some((w) => w.includes('Diagnostika') && w.includes('není')));
+
+const sectionBad = normalizeListing({
+  title: 'Věc',
+  description: 'Popis.',
+  section_label: 'Auto-moto',
+  category_label: 'Příslušenství',
+});
+check('neznámá rubrika → null', sectionBad.sectionLabel === null);
+check('neznámá rubrika → varování', sectionBad.warnings.some((w) => w.includes('neexistuje')));
+
+const catElsewhere = normalizeListing({
+  title: 'Televize',
+  description: 'Popis.',
+  section_label: 'Elektro',
+  category_label: 'Příslušenství',
+});
+check('kategorie z jiné rubriky se nepřijme', catElsewhere.categoryLabel === null);
+
 // --- buildRequestBody ---
 const photos = ['data:image/jpeg;base64,AAA', 'data:image/jpeg;base64,BBB'];
 const body = buildRequestBody({ photos, note: 'Nová, nepoužitá', template: '' });
@@ -94,6 +135,8 @@ check('2 obrázkové bloky', content.filter((part) => part.type === 'image_url')
 check('poznámka v textu', content[0].text.includes('Nová, nepoužitá'));
 check('počet fotek v textu', content[0].text.includes('Počet přiložených fotek: 2'));
 check('všechny rubriky v system promptu', BAZOS_SECTIONS.every((name) => body.messages[0].content.includes(name)));
+check('prompt obsahuje seznam kategorií', body.messages[0].content.includes('Platné kategorie podle rubrik'));
+check('prompt obsahuje konkrétní kategorii', body.messages[0].content.includes('Příslušenství'));
 
 if (failed) {
   console.error(`\n${failed} testů selhalo.`);

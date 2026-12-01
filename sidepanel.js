@@ -5,7 +5,7 @@
 
 import { getSettings, saveSettings, clearAllData, DEFAULT_SETTINGS } from './lib/settings.js';
 import { fileToDataUrl, formatBytes } from './lib/image.js';
-import { BAZOS_SECTIONS } from './lib/prompt.js';
+import { BAZOS_SECTIONS, BAZOS_CATEGORIES, findSection, findCategory } from './lib/categories.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,7 +32,6 @@ const el = {
   dohodou: $('p-dohodou'),
   priceInfo: $('p-price-info'),
   section: $('p-section'),
-  sectionList: $('section-list'),
   category: $('p-category'),
   uncertain: $('p-uncertain'),
   warnings: $('p-warnings'),
@@ -64,13 +63,7 @@ let filling = false;
 // ---------------------------------------------------------------- init
 
 async function init() {
-  el.sectionList.replaceChildren(
-    ...BAZOS_SECTIONS.map((name) => {
-      const option = document.createElement('option');
-      option.value = name;
-      return option;
-    }),
-  );
+  populateSectionOptions();
 
   const settings = await getSettings();
   applySettingsToForm(settings);
@@ -101,6 +94,26 @@ function applyPhotosLimit(limit) {
   el.photosLimit.textContent = String(max);
   if (photos.length > max) photos = photos.slice(0, max);
   renderThumbs();
+}
+
+// ---------------------------------------------------------------- rubriky
+
+function fillSelect(select, items, placeholder) {
+  const options = [new Option(placeholder, '')];
+  for (const item of items) options.push(new Option(item, item));
+  select.replaceChildren(...options);
+}
+
+function populateSectionOptions() {
+  fillSelect(el.section, BAZOS_SECTIONS, '— vyber rubriku —');
+  populateCategoryOptions('');
+}
+
+function populateCategoryOptions(sectionLabel) {
+  const section = findSection(sectionLabel);
+  const items = section ? BAZOS_CATEGORIES[section] : [];
+  fillSelect(el.category, items, section ? '— vyber kategorii —' : '— nejdřív vyber rubriku —');
+  el.category.disabled = !section;
 }
 
 // ---------------------------------------------------------------- tabs
@@ -226,6 +239,7 @@ function wireListing() {
   el.generate.addEventListener('click', runGenerate);
   el.reset.addEventListener('click', resetListing);
   el.title.addEventListener('input', updateTitleCount);
+  el.section.addEventListener('change', () => populateCategoryOptions(el.section.value));
 
   el.dohodou.addEventListener('change', () => {
     el.price.disabled = el.dohodou.checked;
@@ -280,8 +294,12 @@ function showPreview(listing) {
   el.price.value = listing.price ?? '';
   el.dohodou.checked = listing.price == null;
   el.price.disabled = el.dohodou.checked;
-  el.section.value = listing.sectionLabel || '';
-  el.category.value = listing.categoryLabel || '';
+  const section = listing.sectionLabel ? findSection(listing.sectionLabel) : null;
+  const category = section && listing.categoryLabel ? findCategory(section, listing.categoryLabel) : null;
+
+  el.section.value = section || '';
+  populateCategoryOptions(section || '');
+  el.category.value = category || '';
   updateTitleCount();
 
   const priceParts = [];
@@ -343,8 +361,7 @@ function resetListing() {
   el.dohodou.checked = false;
   el.price.disabled = false;
   el.priceInfo.textContent = '';
-  el.section.value = '';
-  el.category.value = '';
+  populateSectionOptions();
   el.autoSection.checked = true;
   el.attachPhotos.checked = true;
 
@@ -421,7 +438,19 @@ function mergeReports(a, b) {
     filled: [...(a?.filled || []), ...(b?.filled || [])],
     warnings: [...(a?.warnings || []), ...(b?.warnings || [])],
     skipped: [...(a?.skipped || []), ...(b?.skipped || [])],
+    availableCategories: b?.availableCategories?.length
+      ? b.availableCategories
+      : a?.availableCategories || [],
   };
+}
+
+/** Nahradí nabídku kategorií skutečnými položkami z formuláře. */
+function applyAvailableCategories(available) {
+  if (!Array.isArray(available) || !available.length) return;
+  const previous = el.category.value;
+  fillSelect(el.category, available, '— vyber kategorii z Bazosu —');
+  el.category.disabled = false;
+  if (available.includes(previous)) el.category.value = previous;
 }
 
 async function runFill() {
@@ -468,6 +497,8 @@ async function runFill() {
       if (resumed?.ok) report = mergeReports(report, resumed.report);
       else report.warnings.push('Nepodařilo se dokončit výběr kategorie po obnovení stránky.');
     }
+
+    applyAvailableCategories(report.availableCategories);
 
     if (el.attachPhotos.checked && photos.length) {
       setStatus('Přikládám fotky…');

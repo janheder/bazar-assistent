@@ -38,6 +38,8 @@ Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat hesl
 
 - Fotky se v panelu zmenší na max. 1280 px, převedou na JPEG a odešlou do DeepSeek API jako base64.
 - Model vrátí striktní JSON: titulek (max 50 znaků), popis, cenu s rozpětím, rubriku, kategorii, klíčová slova, `uncertain` a `warnings`.
+- **Rubriky a kategorie jsou dané seznamem.** Prompt obsahuje všechny reálné rubriky i jejich kategorie a odpověď se proti seznamu validuje. Vymyšlená kategorie (např. „Diagnostika“ v Autě) se zahodí a panel tě vyzve k výběru z nabídky.
+- Do formuláře se vybírá jen z položek, které v DOM skutečně existují, a to s přísnou shodou (žádné „podobné“ hádání).
 - **Záruka se nikdy neuvádí** – ani „záruka neuvedena“, ani „bez záruky“. Je to zakázané v promptu a navíc pojistka v kódu takové věty z titulku, popisu, klíčových slov i varování odstraní.
 - Rozšíření vyplní pole formuláře, spáruje rubriku a kategorii s reálnými položkami v DOM a přiloží fotky.
 - **Nic se neodesílá.** Žádné `.submit()`, žádný klik na odesílací tlačítko.
@@ -51,6 +53,7 @@ sidepanel.html/.css/.js  UI panelu (fotky, náhled, nastavení)
 lib/settings.js      nastavení v chrome.storage.local
 lib/image.js         zmenšení fotek a převod na data URL
 lib/prompt.js        system prompt a seznam rubrik
+lib/categories.js    reálné rubriky a kategorie Bazosu (snapshot mapy kategorií)
 lib/deepseek.js      API wrapper, retry, validace JSON odpovědi
 content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky)
 ```
@@ -60,7 +63,7 @@ content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky
 - **Změna rubriky může obnovit stránku.** Panel na to umí navázat (počká na znovunačtení a vyplnění dokončí), ale pokud se stránka přesune jinam, panel tě na to upozorní. Kdyby se to chovalo nečekaně, vypni v náhledu „Vybrat rubriku a kategorii automaticky“.
 - **Placené rubriky** (Služby, Práce) potřebují poukázku – rozšíření na to jen upozorní, nevyplňuje.
 - **Cena nad 50 000 Kč** vyžaduje na Bazosu ověřený telefon shodný s inzerátem.
-- **Kategorie** se načítají až po výběru rubriky. Když se nenačtou do 5 s, vyber kategorii ručně – panel to napíše.
+- **Kategorie** se vybírají z reálného seznamu Bazosu (`mapa-kategorie.php`), ne z volného textu. Rubrika i kategorie jsou v panelu rozbalovací seznamy, takže se nedá vyplnit neexistující možnost. Když se seznam na Bazosu mezitím změní, panel po vyplnění nabídne skutečné kategorie z formuláře.
 - **AI může něco splést.** Proto existují `uncertain` a `warnings` a proto se nikdy neodesílá automaticky.
 - **Fotky** se nikam neukládají, drží se jen v paměti panelu. Do DeepSeek API se posílají kvůli rozpoznání.
 - **Podmínky Bazosu:** rozšíření nedělá hromadné postování ani obcházení ověření. Odesílání zůstává ruční.
