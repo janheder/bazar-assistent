@@ -1,6 +1,6 @@
-# Bazar Asistent – Bazos.cz
+# Bazar Asistent – Bazos.cz a Vinted.cz
 
-Chrome rozšíření (Manifest V3), které z nahraných fotek vygeneruje český inzerát a **vyplní** formulář „Přidat inzerát“ na Bazos.cz. Odeslání zůstává na tobě – rozšíření nikdy neklikne na „Odeslat“.
+Chrome rozšíření (Manifest V3), které z nahraných fotek vygeneruje český inzerát a **vyplní** formulář na Bazos.cz („Přidat inzerát“) nebo Vinted.cz („Nabídnout předmět“). Odeslání zůstává na tobě – rozšíření nikdy neklikne na „Odeslat“, „Vystavit“ ani „Uložit návrh“.
 
 Text i rozpoznání fotek dělá jediný model DeepSeek `deepseek-flash` (umí vision). Cena za jeden inzerát je řádově zlomek centu.
 
@@ -13,6 +13,8 @@ Text i rozpoznání fotek dělá jediný model DeepSeek `deepseek-flash` (umí v
 
 Žádný build ani `npm install` není potřeba.
 
+Když panel po přidání Vinted pořád nabízí jen Bazos: zkontroluj, že je v `chrome://extensions` načtená tato složka, klikni na **Znovu načíst**, zavři a znovu otevři side panel a obnov kartu Vinted. Nový content script se do už otevřené karty nevloží, dokud ji neobnovíš. V **Details → Site access** musí být povolený přístup na `vinted.cz` (nejlépe „On all sites“).
+
 ## Nastavení
 
 1. V panelu přejdi na záložku **Nastavení**.
@@ -21,11 +23,11 @@ Text i rozpoznání fotek dělá jediný model DeepSeek `deepseek-flash` (umí v
 4. Volitelně nastav počet fotek (max 10) a šablonu popisu.
 5. Klikni na **Uložit nastavení**.
 
-Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat heslo do prohlížeče je zbytečné riziko.
+Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat heslo do prohlížeče je zbytečné riziko. Jméno, telefon, PSČ a heslo inzerátu se používají jen na Bazosu; Vinted je nepotřebuje.
 
 ## Použití
 
-1. Na Bazos.cz otevři **Přidat inzerát** a dokonči SMS ověření telefonu (bez něj formulář není vidět).
+1. Na Bazos.cz otevři **Přidat inzerát** a dokonči SMS ověření telefonu (bez něj formulář není vidět). Na Vinted se přihlas a otevři **Nabídnout předmět**.
 2. Otevři side panel rozšíření a přetáhni 1–10 fotek.
 3. Volitelně napiš **Upřesnění** (značka, velikost, vady) – co z fotky nepoznáš.
 4. Klikni na **Vygenerovat inzerát**.
@@ -34,12 +36,33 @@ Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat hesl
 7. Zkontroluj formulář a odešli ho ručně.
 8. Pro další inzerát klikni na **Vyprázdnit** – smaže fotky, poznámku i náhled a panel je připravený znovu. Nastavení se nemění.
 
+Panel pozná web podle odpovědi content scriptu na kartě. Tlačítko se přejmenuje na **Vyplnit Bazos** / **Vyplnit Vinted** a podle toho se upraví i náhled (limit titulku, skrytí rubriky a kategorie). Při přepnutí karty se režim znovu zjistí.
+
+## Vinted
+
+Rozšíření podporuje jen `vinted.cz` (česká verze, měna Kč). Pracuje na stránce **Nabídnout předmět** po přihlášení.
+
+**Vyplní se:**
+- titulek – max 80 znaků,
+- popis – 2–5 souvislých vět, osobnější tón, bez odrážek a nadpisů,
+- cena – do pole se vloží jen číslice (`1200`), Vinted si částku sám naformátuje,
+- fotky – vloží se přes skrytý `input[type=file]` a událost `change`.
+
+**Zůstává ruční:**
+- kategorie (React combobox, pole je `readonly`),
+- po výběru kategorie se odkrývají značka, velikost a stav – ty se nevyplňují,
+- doprava, balíkové možnosti a další podrobnosti.
+
+Panel na Vinted pole rubriky a kategorie skryje a zobrazí hlášku, že je potřeba vybrat je ručně. Model pro Vinted vrací `section_label` a `category_label` jako `null`, takže se kategorie ani nehádá. Titulek, popis a cena se nastavují nativním setterem a dispatchují `input`/`change`, aby je React převzal. Cena se po vložení přečte zpět; když v poli nejsou číslice, panel tě vyzve k ručnímu zadání.
+
+Stejně jako u Bazosu platí zákaz zmínky o záruce a **nic se neodesílá** – žádné klikání na „Vystavit“ ani „Uložit návrh“, žádné `.submit()`.
+
 ## Jak to funguje
 
 - Fotky se v panelu zmenší na max. 1280 px, převedou na JPEG a odešlou do DeepSeek API jako base64.
-- Model vrátí striktní JSON: titulek (max 50 znaků), popis, cenu s rozpětím, rubriku, kategorii, klíčová slova, `uncertain` a `warnings`.
-- **Rubriky a kategorie jsou dané seznamem.** Prompt obsahuje všechny reálné rubriky i jejich kategorie a odpověď se proti seznamu validuje. Vymyšlená kategorie (např. „Diagnostika“ v Autě) se zahodí a panel tě vyzve k výběru z nabídky.
-- Do formuláře se vybírá jen z položek, které v DOM skutečně existují, a to s přísnou shodou (žádné „podobné“ hádání).
+- Model vrátí striktní JSON: titulek (max 50 znaků na Bazosu, 80 na Vinted), popis, cenu s rozpětím, rubriku, kategorii, klíčová slova, `uncertain` a `warnings`.
+- **Rubriky a kategorie jsou dané seznamem.** Na Bazosu prompt obsahuje všechny reálné rubriky i jejich kategorie a odpověď se proti seznamu validuje. Vymyšlená kategorie (např. „Diagnostika“ v Autě) se zahodí a panel tě vyzve k výběru z nabídky. Pro Vinted se seznam kategorií do promptu vůbec neposílá.
+- Na Bazosu se do formuláře vybírá jen z položek, které v DOM skutečně existují, a to s přísnou shodou (žádné „podobné“ hádání). Na Vinted se vyplňují jen textová pole a cena.
 - **Záruka se nikdy neuvádí** – ani „záruka neuvedena“, ani „bez záruky“. Je to zakázané v promptu a navíc pojistka v kódu takové věty z titulku, popisu, klíčových slov i varování odstraní.
 - Rozšíření vyplní pole formuláře, spáruje rubriku a kategorii s reálnými položkami v DOM a přiloží fotky.
 - **Nic se neodesílá.** Žádné `.submit()`, žádný klik na odesílací tlačítko.
@@ -47,15 +70,16 @@ Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat hesl
 ## Struktura
 
 ```
-manifest.json        MV3, oprávnění storage/sidePanel, host api.deepseek.com + *.bazos.cz
+manifest.json        MV3, oprávnění storage/sidePanel, host api.deepseek.com + *.bazos.cz + *.vinted.cz
 background.js        volání DeepSeek, drží API klíč mimo stránku
-sidepanel.html/.css/.js  UI panelu (fotky, náhled, nastavení)
+sidepanel.html/.css/.js  UI panelu (fotky, náhled, nastavení, přepínání webu)
 lib/settings.js      nastavení v chrome.storage.local
 lib/image.js         zmenšení fotek a převod na data URL
-lib/prompt.js        system prompt a seznam rubrik
+lib/prompt.js        system prompty pro Bazos a Vinted
 lib/categories.js    reálné rubriky a kategorie Bazosu (snapshot mapy kategorií)
-lib/deepseek.js      API wrapper, retry, validace JSON odpovědi
+lib/deepseek.js      API wrapper, retry, normalizace odpovědi podle webu
 content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky)
+content/vinted.js    adaptér formuláře Vinted (titulek, popis, cena, fotky)
 ```
 
 ## Známá omezení a rizika
@@ -64,6 +88,9 @@ content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky
 - **Placené rubriky** (Služby, Práce) potřebují poukázku – rozšíření na to jen upozorní, nevyplňuje.
 - **Cena nad 50 000 Kč** vyžaduje na Bazosu ověřený telefon shodný s inzerátem.
 - **Kategorie** se vybírají z reálného seznamu Bazosu (`mapa-kategorie.php`), ne z volného textu. Rubrika i kategorie jsou v panelu rozbalovací seznamy, takže se nedá vyplnit neexistující možnost. Když se seznam na Bazosu mezitím změní, panel po vyplnění nabídne skutečné kategorie z formuláře.
+- **Vinted – kategorie ručně:** kategorie je React combobox s `readonly` polem, proto se nevyplňuje. Po jejím výběru Vinted odkryje další pole (značka, velikost, stav), která zůstávají ruční.
+- **Vinted – cena:** do pole se posílají jen číslice a Vinted si je naformátuje sám. Když se hodnota nepřečte zpět jako číslo, panel tě vyzve k ručnímu zadání.
+- **Vinted – selektory:** hashované CSS třídy Vintedu se mezi buildy mění, proto adaptér používá jen `id`, `name` a `data-testid`. Když Vinted formulář přesměruje (např. na přihlášení), panel zobrazí srozumitelnou hlášku.
 - **AI může něco splést.** Proto existují `uncertain` a `warnings` a proto se nikdy neodesílá automaticky.
 - **Fotky** se nikam neukládají, drží se jen v paměti panelu. Do DeepSeek API se posílají kvůli rozpoznání.
 - **Podmínky Bazosu:** rozšíření nedělá hromadné postování ani obcházení ověření. Odesílání zůstává ruční.
@@ -82,15 +109,16 @@ content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky
 
 - Projekt je **osobní pomůcka**, ne oficiální nástroj. Používáš ho na vlastní riziko a bez záruky funkčnosti.
 - **Inzeráty se vždy odesílají ručně.** Nástroj neodesílá formuláře, nedělá hromadné postování ani neobchází SMS ověření telefonu.
-- Automatizované vyplňování formulářů může být v rozporu s **podmínkami Bazos.cz**. Odpovědnost za způsob použití nese uživatel, ne autor kódu.
-- Projekt **není spojený** s Bazos.cz ani s DeepSeek; názvy jsou použity pouze k popisu, co nástroj dělá.
+- Automatizované vyplňování formulářů může být v rozporu s **podmínkami Bazos.cz nebo Vinted.cz**. Odpovědnost za způsob použití nese uživatel, ne autor kódu.
+- Projekt **není spojený** s Bazos.cz, Vinted.cz ani s DeepSeek; názvy jsou použity pouze k popisu, co nástroj dělá.
 - Rozšíření není publikované v Chrome Web Store. Instaluje se ručně přes „Načíst rozbalené“.
 
 ## Rychlý test po instalaci
 
 1. Bez klíče: „Vygenerovat“ zobrazí výzvu k nastavení a nic nespadne.
 2. „Ověřit klíč“ s platným klíčem → „Klíč funguje.“
-3. 3 fotky + poznámka → titulek max 50 znaků, český popis, cena s rozpětím.
+3. 3 fotky + poznámka → titulek max 50 znaků na Bazosu / 80 na Vinted, český popis, cena s rozpětím.
 4. 1 fotka oblečení bez poznámky → velikost je v „Model si není jistý“, ne v popisu jako fakt.
-5. Vyplnění na reálné stránce → rubrika, kategorie, cena, PSČ, jméno, telefon sedí a fotky se přiloží.
-6. Potvrď, že se formulář neodeslal sám.
+5. Vyplnění na Bazosu → rubrika, kategorie, cena, PSČ, jméno, telefon sedí a fotky se přiloží.
+6. Vyplnění na Vinted → titulek, popis a cena sedí, fotky se přiloží, kategorie zůstane prázdná a panel to připomene.
+7. Potvrď, že se formulář neodeslal sám a že se nekliklo na „Vystavit“ ani „Uložit návrh“.

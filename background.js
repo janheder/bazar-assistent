@@ -34,6 +34,7 @@ async function handleGenerate(message) {
     photos: message.photos,
     note: message.note || '',
     template: settings.template || '',
+    site: message.site === 'vinted' ? 'vinted' : 'bazos',
   });
 
   return { ok: true, listing };

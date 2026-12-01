@@ -33,6 +33,9 @@ const el = {
   priceInfo: $('p-price-info'),
   section: $('p-section'),
   category: $('p-category'),
+  bazosFields: $('bazos-fields'),
+  bazosSectionOptions: $('bazos-section-options'),
+  siteHint: $('site-hint'),
   uncertain: $('p-uncertain'),
   warnings: $('p-warnings'),
   autoSection: $('p-auto-section'),
@@ -59,11 +62,14 @@ const el = {
 let photos = [];
 let generating = false;
 let filling = false;
+/** @type {'bazos'|'vinted'|null} */
+let currentSite = null;
 
 // ---------------------------------------------------------------- init
 
 async function init() {
   populateSectionOptions();
+  applySiteUI(null);
 
   const settings = await getSettings();
   applySettingsToForm(settings);
@@ -73,8 +79,10 @@ async function init() {
   wirePhotos();
   wireListing();
   wireSettings();
+  wireSiteDetection();
 
   updateGenerateState();
+  refreshSite().catch(() => {});
 }
 
 function applySettingsToForm(settings) {
@@ -114,6 +122,82 @@ function populateCategoryOptions(sectionLabel) {
   const items = section ? BAZOS_CATEGORIES[section] : [];
   fillSelect(el.category, items, section ? '— vyber kategorii —' : '— nejdřív vyber rubriku —');
   el.category.disabled = !section;
+}
+
+// ---------------------------------------------------------------- web
+
+function applySiteUI(site) {
+  currentSite = site === 'vinted' ? 'vinted' : site === 'bazos' ? 'bazos' : null;
+  const vinted = currentSite === 'vinted';
+
+  // Na Vinted jsou rubrika a kategorie ruční, panel je skryje.
+  el.bazosFields.hidden = vinted;
+  el.bazosSectionOptions.hidden = vinted;
+  el.siteHint.classList.remove('is-error');
+  el.siteHint.hidden = !vinted;
+  el.siteHint.textContent = vinted
+    ? 'Na Vinted se vyplní titulek, popis a cena. Kategorii a podrobnosti o předmětu vyber ručně, cenu Vinted sám naformátuje.'
+    : '';
+
+  const maxTitle = vinted ? 80 : 50;
+  el.title.maxLength = maxTitle;
+  // Při nezjištěném webu nic netruncujeme, ať se omylem neztratí text.
+  if (currentSite && el.title.value.length > maxTitle) el.title.value = el.title.value.slice(0, maxTitle);
+  updateTitleCount();
+  el.fill.textContent =
+    currentSite === 'vinted' ? 'Vyplnit Vinted' : currentSite === 'bazos' ? 'Vyplnit Bazos' : 'Vyplnit formulář';
+}
+
+function showSiteDetectionError() {
+  el.siteHint.classList.add('is-error');
+  el.siteHint.hidden = false;
+  el.siteHint.textContent =
+    'Web se nepodařilo zjistit. Obnov kartu a znovu načti rozšíření (chrome://extensions) – pak otevři stránku s formulářem.';
+}
+
+async function detectSite() {
+  const tab = await activeTab();
+  if (!tab?.id) return null;
+
+  // Content script se vkládá při document_idle – po refreshi karty může chvíli trvat.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const pong = await sendToTab(tab.id, { type: 'ping' });
+      if (pong?.site === 'bazos' || pong?.site === 'vinted') return pong.site;
+      console.warn('[BazarAsistent] ping vrátil neznámý web:', pong);
+      return null;
+    } catch (err) {
+      if (attempt === 2) {
+        console.warn('[BazarAsistent] content script na kartě neodpovídá:', tab.url, err);
+      }
+    }
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  return null;
+}
+
+async function refreshSite() {
+  if (generating || filling) return;
+  const site = await detectSite();
+  if (site) {
+    applySiteUI(site);
+    return;
+  }
+  applySiteUI(null);
+  showSiteDetectionError();
+}
+
+function wireSiteDetection() {
+  window.addEventListener('focus', () => refreshSite().catch(() => {}));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshSite().catch(() => {});
+  });
+  chrome.tabs?.onActivated?.addListener(() => refreshSite().catch(() => {}));
+  // Po refreshi karty (např. po znovunačtení rozšíření) se web zjistí znovu.
+  chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo) => {
+    if (changeInfo.status === 'complete' || changeInfo.url) refreshSite().catch(() => {});
+  });
 }
 
 // ---------------------------------------------------------------- tabs
@@ -258,10 +342,14 @@ async function runGenerate() {
   setStatus('DeepSeek se dívá na fotky…');
 
   try {
+    const site = await detectSite();
+    if (site) applySiteUI(site);
+
     const response = await chrome.runtime.sendMessage({
       type: 'generate',
       photos: photos.map((photo) => photo.dataUrl),
       note: el.note.value,
+      site: currentSite || 'bazos',
     });
 
     if (!response?.ok) {
@@ -340,7 +428,8 @@ function renderNotices(node, heading, items, format) {
 }
 
 function updateTitleCount() {
-  el.titleCount.textContent = `${el.title.value.length}/50`;
+  const max = currentSite === 'vinted' ? 80 : 50;
+  el.titleCount.textContent = `${el.title.value.length}/${max}`;
 }
 
 // ---------------------------------------------------------------- reset
@@ -382,14 +471,20 @@ function resetListing() {
 // ---------------------------------------------------------------- fill
 
 function buildPayload() {
+  const site = currentSite || 'bazos';
+  const vinted = site === 'vinted';
   const listing = {
     title: el.title.value.trim(),
     description: el.desc.value.trim(),
     price: el.dohodou.checked ? null : Number(el.price.value) || null,
     priceDohodou: el.dohodou.checked,
-    sectionLabel: el.section.value.trim(),
-    categoryLabel: el.category.value.trim(),
+    site,
   };
+
+  if (!vinted) {
+    listing.sectionLabel = el.section.value.trim();
+    listing.categoryLabel = el.category.value.trim();
+  }
 
   if (!listing.title || !listing.description) {
     throw new Error('Titulek i popis musí být vyplněné.');
@@ -404,14 +499,15 @@ function buildPayload() {
       listingPassword: el.usePassword.checked ? el.password.value : '',
     },
     options: {
-      autoSection: el.autoSection.checked,
+      autoSection: vinted ? false : el.autoSection.checked,
       skipSection: false,
     },
   };
 }
 
 async function activeTab() {
-  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  // V side panelu je správná karta ta v okně, ke kterému panel patří.
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   return tabs[0] || null;
 }
 
@@ -446,6 +542,7 @@ function mergeReports(a, b) {
 
 /** Nahradí nabídku kategorií skutečnými položkami z formuláře. */
 function applyAvailableCategories(available) {
+  if (currentSite === 'vinted') return;
   if (!Array.isArray(available) || !available.length) return;
   const previous = el.category.value;
   fillSelect(el.category, available, '— vyber kategorii z Bazosu —');
@@ -456,6 +553,8 @@ function applyAvailableCategories(available) {
 async function runFill() {
   let payload;
   try {
+    const site = await detectSite();
+    if (site) applySiteUI(site);
     payload = buildPayload();
   } catch (err) {
     setStatus(err.message, 'error');
@@ -475,7 +574,13 @@ async function runFill() {
     try {
       response = await sendToTab(tab.id, { type: 'fill', payload });
     } catch {
-      throw new Error('Otevři na kartě stránku „Přidat inzerát“ na Bazos.cz a zkus to znovu.');
+      throw new Error(
+        currentSite === 'vinted'
+          ? 'Otevři na kartě stránku „Nabídnout předmět“ na Vinted.cz a zkus to znovu.'
+          : currentSite === 'bazos'
+            ? 'Otevři na kartě stránku „Přidat inzerát“ na Bazos.cz a zkus to znovu.'
+            : 'Otevři na kartě Bazos.cz nebo Vinted.cz a zkus to znovu.',
+      );
     }
 
     if (!response?.ok) {

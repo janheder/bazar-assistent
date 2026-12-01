@@ -38,6 +38,8 @@
       </div>
       <p id="status" class="status" role="status"></p>
 
+      <p id="site-hint" class="hint" hidden></p>
+
       <div id="preview" class="preview" hidden>
         <label class="field">
           <span>Titulek <em id="title-count">0/50</em></span>
@@ -61,24 +63,28 @@
         </div>
         <p id="p-price-info" class="hint"></p>
 
-        <label class="field">
-          <span>Rubrika</span>
-          <select id="p-section"></select>
-        </label>
+        <div id="bazos-fields">
+          <label class="field">
+            <span>Rubrika</span>
+            <select id="p-section"></select>
+          </label>
 
-        <label class="field">
-          <span>Kategorie</span>
-          <select id="p-category"></select>
-        </label>
+          <label class="field">
+            <span>Kategorie</span>
+            <select id="p-category"></select>
+          </label>
+        </div>
 
         <div id="p-uncertain" class="notice notice-warn" hidden></div>
         <div id="p-warnings" class="notice notice-warn" hidden></div>
 
-        <label class="check">
-          <input id="p-auto-section" type="checkbox" checked />
-          <span>Vybrat rubriku a kategorii automaticky</span>
-        </label>
-        <p class="hint">Změna rubriky může stránku obnovit – vyplnění pak pokračuje samo.</p>
+        <div id="bazos-section-options">
+          <label class="check">
+            <input id="p-auto-section" type="checkbox" checked />
+            <span>Vybrat rubriku a kategorii automaticky</span>
+          </label>
+          <p class="hint">Změna rubriky může stránku obnovit – vyplnění pak pokračuje samo.</p>
+        </div>
         <label class="check">
           <input id="p-attach-photos" type="checkbox" checked />
           <span>Přiložit fotky do formuláře</span>

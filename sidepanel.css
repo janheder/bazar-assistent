@@ -34,6 +34,9 @@
 
 * { box-sizing: border-box; }
 
+/* Atribut hidden musí vyhrát i nad display:flex u .panel/.preview. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -188,6 +191,7 @@ textarea { resize: vertical; }
 .status.is-error { color: var(--danger); }
 
 .hint { margin: 0; color: var(--muted); font-size: 11.5px; }
+.hint.is-error { color: var(--danger); }
 
 .notice {
   padding: 8px 10px;
@@ -199,6 +203,13 @@ textarea { resize: vertical; }
 
 .notice-warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-fg); }
 .notice ul { margin: 4px 0 0; padding-left: 18px; }
+
+#bazos-fields,
+#bazos-section-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
 .preview { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
 

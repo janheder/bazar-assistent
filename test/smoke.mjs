@@ -138,6 +138,35 @@ check('všechny rubriky v system promptu', BAZOS_SECTIONS.every((name) => body.m
 check('prompt obsahuje seznam kategorií', body.messages[0].content.includes('Platné kategorie podle rubrik'));
 check('prompt obsahuje konkrétní kategorii', body.messages[0].content.includes('Příslušenství'));
 
+// --- Vinted ---
+const vintedBody = buildRequestBody({ photos, note: 'Nová', site: 'vinted' });
+const vintedSystem = vintedBody.messages[0].content;
+
+check('vinted prompt míří na Vinted', vintedSystem.includes('Vinted.cz'));
+check('vinted prompt má limit 80 znaků', vintedSystem.includes('max 80 znaků'));
+check('vinted prompt neobsahuje seznam kategorií', !vintedSystem.includes('Platné kategorie podle rubrik'));
+check('vinted prompt zakazuje záruku', /Záruka se NIKDY neuvádí/.test(vintedSystem));
+check('vinted user text míří na Vinted', vintedBody.messages[1].content[0].text.includes('Vinted.cz'));
+
+const vintedListing = normalizeListing(
+  {
+    title: 'V'.repeat(100),
+    description: 'Prodám bundu.\nZáruka neuvedena.\nNosím ji jen párkrát.',
+    section_label: 'Děti',
+    category_label: 'Hračky',
+    price_czk: 300,
+    warnings: ['Záruka neuvedena', 'Chybí velikost'],
+  },
+  { site: 'vinted' },
+);
+
+check('vinted titulek zkrácen na 80 znaků', vintedListing.title.length === 80);
+check('vinted rubrika je null', vintedListing.sectionLabel === null);
+check('vinted kategorie je null', vintedListing.categoryLabel === null);
+check('vinted bez varování o kategorii', !vintedListing.warnings.some((w) => /kategor|rubrik/i.test(w)));
+check('vinted popis bez záruky', !/záruk|garanc|reklamac/i.test(vintedListing.description));
+check('vinted popis zachová ostatní věty', vintedListing.description.includes('Prodám bundu.'));
+
 if (failed) {
   console.error(`\n${failed} testů selhalo.`);
   process.exit(1);
