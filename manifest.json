@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Bazar Asistent – Bazos.cz",
+  "name": "Bazar Asistent – Bazos.cz, Vinted.cz a Aukro.cz",
   "version": "0.1.0",
-  "description": "Z fotek vygeneruje inzerát a vyplní formulář na Bazos.cz. Odeslání zůstává na tobě.",
+  "description": "Z fotek vygeneruje inzerát a vyplní formulář na Bazos.cz, Vinted.cz nebo Aukro.cz. Odeslání zůstává na tobě.",
   "minimum_chrome_version": "114",
   "permissions": ["storage", "sidePanel"],
   "host_permissions": [
     "https://api.deepseek.com/*",
     "*://*.bazos.cz/*",
-    "*://*.vinted.cz/*"
+    "*://*.vinted.cz/*",
+    "*://*.aukro.cz/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -29,6 +30,11 @@
     {
       "matches": ["*://*.vinted.cz/*"],
       "js": ["content/vinted.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.aukro.cz/*"],
+      "js": ["content/aukro.js"],
       "run_at": "document_idle"
     }
   ]

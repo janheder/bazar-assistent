@@ -244,6 +244,36 @@ check(
   vintedListing.description.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
 );
 
+// --- Aukro ---
+const aukroBody = buildRequestBody({ photos, note: 'Nová', site: 'aukro' });
+const aukroSystem = aukroBody.messages[0].content;
+
+check('aukro prompt míří na Aukro', aukroSystem.includes('Aukro.cz'));
+check('aukro prompt má limit 70 znaků', aukroSystem.includes('max 70 znaků'));
+check('aukro prompt neobsahuje seznam kategorií', !aukroSystem.includes('Platné kategorie podle rubrik'));
+check('aukro user text míří na Aukro', aukroBody.messages[1].content[0].text.includes('Aukro.cz'));
+
+const aukroListing = normalizeListing(
+  {
+    title: 'A'.repeat(100),
+    description: 'Prodám věc.\n- stav: dobrý',
+    section_label: 'Elektro',
+    category_label: 'Mobily a telefony',
+    price_czk: 500,
+    warnings: ['Chybí popis'],
+  },
+  { site: 'aukro' },
+);
+
+check('aukro titulek zkrácen na 70 znaků', aukroListing.title.length === 70);
+check('aukro rubrika je null', aukroListing.sectionLabel === null);
+check('aukro kategorie je null', aukroListing.categoryLabel === null);
+check('aukro bez varování o kategorii', !aukroListing.warnings.some((w) => /kategor|rubrik/i.test(w)));
+check(
+  'aukro popis obsahuje upozornění na parametry',
+  aukroListing.description.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
+);
+
 if (failed) {
   console.error(`\n${failed} testů selhalo.`);
   process.exit(1);

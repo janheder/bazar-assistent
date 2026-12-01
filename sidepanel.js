@@ -6,6 +6,7 @@
 import { getSettings, saveSettings, clearAllData, DEFAULT_SETTINGS } from './lib/settings.js';
 import { fileToDataUrl, formatBytes } from './lib/image.js';
 import { BAZOS_SECTIONS, BAZOS_CATEGORIES, findSection, findCategory } from './lib/categories.js';
+import { titleLimit } from './lib/sites.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +31,7 @@ const el = {
   desc: $('p-desc'),
   price: $('p-price'),
   dohodou: $('p-dohodou'),
+  dohodouLabel: $('p-dohodou-label'),
   priceInfo: $('p-price-info'),
   section: $('p-section'),
   category: $('p-category'),
@@ -62,7 +64,7 @@ const el = {
 let photos = [];
 let generating = false;
 let filling = false;
-/** @type {'bazos'|'vinted'|null} */
+/** @type {'bazos'|'vinted'|'aukro'|null} */
 let currentSite = null;
 
 // ---------------------------------------------------------------- init
@@ -127,25 +129,51 @@ function populateCategoryOptions(sectionLabel) {
 // ---------------------------------------------------------------- web
 
 function applySiteUI(site) {
-  currentSite = site === 'vinted' ? 'vinted' : site === 'bazos' ? 'bazos' : null;
+  currentSite =
+    site === 'vinted' ? 'vinted' : site === 'bazos' ? 'bazos' : site === 'aukro' ? 'aukro' : null;
   const vinted = currentSite === 'vinted';
+  const aukro = currentSite === 'aukro';
+  // Na Vinted i Aukru jsou rubrika a kategorie ruční, panel je skryje.
+  const manualCategory = vinted || aukro;
 
-  // Na Vinted jsou rubrika a kategorie ruční, panel je skryje.
-  el.bazosFields.hidden = vinted;
-  el.bazosSectionOptions.hidden = vinted;
+  el.bazosFields.hidden = manualCategory;
+  el.bazosSectionOptions.hidden = manualCategory;
   el.siteHint.classList.remove('is-error');
-  el.siteHint.hidden = !vinted;
-  el.siteHint.textContent = vinted
-    ? 'Na Vinted se vyplní titulek, popis a cena. Kategorii a podrobnosti o předmětu vyber ručně, cenu Vinted sám naformátuje.'
-    : '';
+  el.siteHint.hidden = !manualCategory;
+  if (aukro) {
+    el.siteHint.textContent =
+      'Na Aukru se vyplní titulek, popis, cena, 30 dní, prodlužování, nabídnout cenu a Zásilkovna přes Aukro. Kategorii vyber ručně v dialogu Vybrat kategorii.';
+  } else if (vinted) {
+    el.siteHint.textContent =
+      'Na Vinted se vyplní titulek, popis a cena. Kategorii a podrobnosti o předmětu vyber ručně, cenu Vinted sám naformátuje.';
+  } else {
+    el.siteHint.textContent = '';
+  }
 
-  const maxTitle = vinted ? 80 : 50;
+  const maxTitle = titleLimit(currentSite);
   el.title.maxLength = maxTitle;
   // Při nezjištěném webu nic netruncujeme, ať se omylem neztratí text.
   if (currentSite && el.title.value.length > maxTitle) el.title.value = el.title.value.slice(0, maxTitle);
   updateTitleCount();
+
+  // „Cena dohodou“ je jen pro Bazos – Aukro cenu vyžaduje.
+  el.dohodouLabel.hidden = aukro;
+  el.dohodou.disabled = aukro;
+  if (aukro) {
+    el.dohodou.checked = false;
+    el.price.disabled = false;
+  } else {
+    el.price.disabled = el.dohodou.checked;
+  }
+
   el.fill.textContent =
-    currentSite === 'vinted' ? 'Vyplnit Vinted' : currentSite === 'bazos' ? 'Vyplnit Bazos' : 'Vyplnit formulář';
+    currentSite === 'vinted'
+      ? 'Vyplnit Vinted'
+      : currentSite === 'bazos'
+        ? 'Vyplnit Bazos'
+        : currentSite === 'aukro'
+          ? 'Vyplnit Aukro'
+          : 'Vyplnit formulář';
 }
 
 function showSiteDetectionError() {
@@ -163,7 +191,7 @@ async function detectSite() {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const pong = await sendToTab(tab.id, { type: 'ping' });
-      if (pong?.site === 'bazos' || pong?.site === 'vinted') return pong.site;
+      if (pong?.site === 'bazos' || pong?.site === 'vinted' || pong?.site === 'aukro') return pong.site;
       console.warn('[BazarAsistent] ping vrátil neznámý web:', pong);
       return null;
     } catch (err) {
@@ -377,12 +405,15 @@ function showPreview(listing) {
   el.preview.hidden = false;
   el.report.hidden = true;
 
+  const aukro = currentSite === 'aukro';
+
   el.title.value = listing.title || '';
   el.desc.value = listing.description || '';
   el.price.value = listing.price ?? '';
-  el.dohodou.checked = listing.price == null;
-  el.price.disabled = el.dohodou.checked;
-  const section = listing.sectionLabel ? findSection(listing.sectionLabel) : null;
+  // Aukro cenu vyžaduje – „cena dohodou“ se u něj nepoužívá.
+  el.dohodou.checked = aukro ? false : listing.price == null;
+  el.price.disabled = aukro ? false : el.dohodou.checked;
+  const section = !aukro && listing.sectionLabel ? findSection(listing.sectionLabel) : null;
   const category = section && listing.categoryLabel ? findCategory(section, listing.categoryLabel) : null;
 
   el.section.value = section || '';
@@ -428,7 +459,7 @@ function renderNotices(node, heading, items, format) {
 }
 
 function updateTitleCount() {
-  const max = currentSite === 'vinted' ? 80 : 50;
+  const max = titleLimit(currentSite);
   el.titleCount.textContent = `${el.title.value.length}/${max}`;
 }
 
@@ -448,6 +479,9 @@ function resetListing() {
   el.desc.value = '';
   el.price.value = '';
   el.dohodou.checked = false;
+  const aukro = currentSite === 'aukro';
+  el.dohodou.disabled = aukro;
+  el.dohodouLabel.hidden = aukro;
   el.price.disabled = false;
   el.priceInfo.textContent = '';
   populateSectionOptions();
@@ -473,21 +507,27 @@ function resetListing() {
 function buildPayload() {
   const site = currentSite || 'bazos';
   const vinted = site === 'vinted';
+  const aukro = site === 'aukro';
+  const priceDohodou = aukro ? false : el.dohodou.checked;
   const listing = {
     title: el.title.value.trim(),
     description: el.desc.value.trim(),
-    price: el.dohodou.checked ? null : Number(el.price.value) || null,
-    priceDohodou: el.dohodou.checked,
+    price: priceDohodou ? null : Number(el.price.value) || null,
+    priceDohodou,
     site,
   };
 
-  if (!vinted) {
+  if (!vinted && !aukro) {
     listing.sectionLabel = el.section.value.trim();
     listing.categoryLabel = el.category.value.trim();
   }
 
   if (!listing.title || !listing.description) {
     throw new Error('Titulek i popis musí být vyplněné.');
+  }
+
+  if (aukro && !listing.price) {
+    throw new Error('Aukro vyžaduje cenu.');
   }
 
   return {
@@ -499,7 +539,7 @@ function buildPayload() {
       listingPassword: el.usePassword.checked ? el.password.value : '',
     },
     options: {
-      autoSection: vinted ? false : el.autoSection.checked,
+      autoSection: vinted || aukro ? false : el.autoSection.checked,
       skipSection: false,
     },
   };
@@ -542,7 +582,7 @@ function mergeReports(a, b) {
 
 /** Nahradí nabídku kategorií skutečnými položkami z formuláře. */
 function applyAvailableCategories(available) {
-  if (currentSite === 'vinted') return;
+  if (currentSite === 'vinted' || currentSite === 'aukro') return;
   if (!Array.isArray(available) || !available.length) return;
   const previous = el.category.value;
   fillSelect(el.category, available, '— vyber kategorii z Bazosu —');
@@ -579,7 +619,9 @@ async function runFill() {
           ? 'Otevři na kartě stránku „Nabídnout předmět“ na Vinted.cz a zkus to znovu.'
           : currentSite === 'bazos'
             ? 'Otevři na kartě stránku „Přidat inzerát“ na Bazos.cz a zkus to znovu.'
-            : 'Otevři na kartě Bazos.cz nebo Vinted.cz a zkus to znovu.',
+            : currentSite === 'aukro'
+              ? 'Otevři na kartě stránku „Vystavit nabídku“ na Aukro.cz a zkus to znovu.'
+              : 'Otevři na kartě Bazos.cz, Vinted.cz nebo Aukro.cz a zkus to znovu.',
       );
     }
 

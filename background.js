@@ -29,12 +29,15 @@ async function handleGenerate(message) {
     throw new DeepSeekError('Chybí API klíč. Nastav ho v záložce Nastavení.', { code: 'missing_key' });
   }
 
+  const site =
+    message.site === 'vinted' ? 'vinted' : message.site === 'aukro' ? 'aukro' : 'bazos';
+
   const listing = await writeListing({
     apiKey: settings.apiKey,
     photos: message.photos,
     note: message.note || '',
     template: settings.template || '',
-    site: message.site === 'vinted' ? 'vinted' : 'bazos',
+    site,
   });
 
   return { ok: true, listing };
