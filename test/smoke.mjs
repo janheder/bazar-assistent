@@ -43,6 +43,37 @@ check('uncertain má 2 položky', listing.uncertain.length === 2);
 check('uncertain string → field', listing.uncertain[0].field === 'velikost');
 check('prázdný keyword odfiltrován', listing.keywords.length === 3 && listing.keywords.every(Boolean));
 check('keyword zkrácen na 80 znaků', listing.keywords[2].length === 80);
+check('popis doplní rozsah prodeje', listing.description.includes('Součástí prodeje jsou věci zachycené na fotkách.'));
+check(
+  'popis produktu obsahuje upozornění na parametry',
+  listing.description.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
+);
+
+const scopeOnce = normalizeListing({
+  title: 'Věc',
+  description: 'Popis.\nSoučástí prodeje jsou věci zachycené na fotkách.',
+});
+check(
+  'existující rozsah prodeje se nezdvojí',
+  (scopeOnce.description.match(/Součástí prodeje jsou věci zachycené na fotkách\./g) || []).length === 1,
+);
+
+const disclaimerOnce = normalizeListing({
+  title: 'Žárovka',
+  description: 'Prodám žárovku.\n\n* parametry nemusí být přesné a je dobré si ověřit u výrobce',
+  section_label: 'Elektro',
+});
+check(
+  'upozornění na parametry se nezdvojí',
+  (disclaimerOnce.description.match(/parametry nemusí být přesné/gi) || []).length === 1,
+);
+
+const reality = normalizeListing({
+  title: 'Byt 2+kk',
+  description: 'Prodám byt.\n\n* parametry nemusí být přesné a je dobré si ověřit u výrobce',
+  section_label: 'Reality',
+});
+check('reality bez upozornění na parametry', !/parametry nemusí být přesné/i.test(reality.description));
 
 const coerce = normalizeListing({ title: 'T', description: 'D', price_czk: -5, price_range_czk: [0, 0], uncertain: null });
 check('neplatná cena → null', coerce.price === null);
@@ -137,6 +168,23 @@ check('počet fotek v textu', content[0].text.includes('Počet přiložených fo
 check('všechny rubriky v system promptu', BAZOS_SECTIONS.every((name) => body.messages[0].content.includes(name)));
 check('prompt obsahuje seznam kategorií', body.messages[0].content.includes('Platné kategorie podle rubrik'));
 check('prompt obsahuje konkrétní kategorii', body.messages[0].content.includes('Příslušenství'));
+check(
+  'prompt zakazuje meta-věty o fotkách',
+  body.messages[0].content.includes('Nepiš věty o fotkách') &&
+    body.messages[0].content.includes('Součástí je žárovka i originální krabička'),
+);
+check(
+  'prompt vyžaduje rozsah prodeje',
+  body.messages[0].content.includes('Součástí prodeje jsou věci zachycené na fotkách'),
+);
+check(
+  'prompt povoluje popis stavu a vad',
+  body.messages[0].content.includes('viditelné vady') && body.messages[0].content.includes('oděrky'),
+);
+check(
+  'prompt vyžaduje upozornění na parametry',
+  body.messages[0].content.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
+);
 
 // --- Vinted ---
 const vintedBody = buildRequestBody({ photos, note: 'Nová', site: 'vinted' });
@@ -146,6 +194,23 @@ check('vinted prompt míří na Vinted', vintedSystem.includes('Vinted.cz'));
 check('vinted prompt má limit 80 znaků', vintedSystem.includes('max 80 znaků'));
 check('vinted prompt neobsahuje seznam kategorií', !vintedSystem.includes('Platné kategorie podle rubrik'));
 check('vinted prompt zakazuje záruku', /Záruka se NIKDY neuvádí/.test(vintedSystem));
+check(
+  'vinted prompt zakazuje meta-věty o fotkách',
+  vintedSystem.includes('Nepiš věty o fotkách') &&
+    vintedSystem.includes('Součástí je žárovka i originální krabička'),
+);
+check(
+  'vinted prompt vyžaduje rozsah prodeje',
+  vintedSystem.includes('Součástí prodeje jsou věci zachycené na fotkách'),
+);
+check(
+  'vinted prompt povoluje popis stavu a vad',
+  vintedSystem.includes('viditelné vady') && vintedSystem.includes('oděrky'),
+);
+check(
+  'vinted prompt vyžaduje upozornění na parametry',
+  vintedSystem.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
+);
 check('vinted user text míří na Vinted', vintedBody.messages[1].content[0].text.includes('Vinted.cz'));
 
 const vintedListing = normalizeListing(
@@ -166,6 +231,10 @@ check('vinted kategorie je null', vintedListing.categoryLabel === null);
 check('vinted bez varování o kategorii', !vintedListing.warnings.some((w) => /kategor|rubrik/i.test(w)));
 check('vinted popis bez záruky', !/záruk|garanc|reklamac/i.test(vintedListing.description));
 check('vinted popis zachová ostatní věty', vintedListing.description.includes('Prodám bundu.'));
+check(
+  'vinted popis obsahuje upozornění na parametry',
+  vintedListing.description.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
+);
 
 if (failed) {
   console.error(`\n${failed} testů selhalo.`);
