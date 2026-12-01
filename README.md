@@ -97,6 +97,7 @@ Stejně jako u ostatních webů platí zákaz zmínky o záruce a **nic se neode
 
 ```
 manifest.json        MV3, oprávnění storage/sidePanel, host api.deepseek.com + *.bazos.cz + *.vinted.cz + *.aukro.cz
+icons/               ikony rozšíření (fialové pozadí, 16/32/48/128 px)
 background.js        volání DeepSeek, drží API klíč mimo stránku
 sidepanel.html/.css/.js  UI panelu (fotky, náhled, nastavení, přepínání webu)
 lib/settings.js      nastavení v chrome.storage.local
