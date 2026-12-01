@@ -8,7 +8,7 @@ Text i rozpoznání fotek dělá jediný model DeepSeek `deepseek-flash` (umí v
 
 1. Otevři `chrome://extensions`.
 2. Zapni **Vývojářský režim** (vpravo nahoře).
-3. Klikni na **Načíst rozbalené** a vyber složku `C:\Github\bazar-assistent`.
+3. Klikni na **Načíst rozbalené** a vyber složku, kam jsi projekt naklonoval nebo rozbalil.
 4. Klikni na ikonu rozšíření – otevře se side panel (Chrome 114+).
 
 Žádný build ani `npm install` není potřeba.
@@ -64,6 +64,24 @@ content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky
 - **AI může něco splést.** Proto existují `uncertain` a `warnings` a proto se nikdy neodesílá automaticky.
 - **Fotky** se nikam neukládají, drží se jen v paměti panelu. Do DeepSeek API se posílají kvůli rozpoznání.
 - **Podmínky Bazosu:** rozšíření nedělá hromadné postování ani obcházení ověření. Odesílání zůstává ruční.
+
+## Bezpečnost a soukromí
+
+- **V projektu není žádný API klíč.** Klíč si každý vloží sám v panelu a ukládá se jen lokálně do `chrome.storage.local` prohlížeče.
+- **Klíč se nikdy nedostane do obsahu stránky.** DeepSeek volá pouze background service worker; content script ani webová stránka klíč nevidí.
+- **Fotky se neukládají.** Drží se jen v paměti panelu a po zavření panelu zmizí.
+- **Fotky odesílá třetí straně.** Kvůli rozpoznání se posílají do DeepSeek API (`api.deepseek.com`); zpracovává je podle svých podmínek. Neházej tam nic, co nechceš sdílet.
+- **Do formuláře se vkládá jen text**, nikdy HTML – ochrana proti XSS.
+- **Žádný společný backend.** Neexistuje server, který by za tebe platil volání nebo sbíral data; každý uživatel používá vlastní klíč a vlastní kredit.
+- **Heslo inzerátu** je ve výchozím stavu vypnuté a ukládá se jen lokálně, pokud si ho sám zapneš.
+
+## Právní upozornění
+
+- Projekt je **osobní pomůcka**, ne oficiální nástroj. Používáš ho na vlastní riziko a bez záruky funkčnosti.
+- **Inzeráty se vždy odesílají ručně.** Nástroj neodesílá formuláře, nedělá hromadné postování ani neobchází SMS ověření telefonu.
+- Automatizované vyplňování formulářů může být v rozporu s **podmínkami Bazos.cz**. Odpovědnost za způsob použití nese uživatel, ne autor kódu.
+- Projekt **není spojený** s Bazos.cz ani s DeepSeek; názvy jsou použity pouze k popisu, co nástroj dělá.
+- Rozšíření není publikované v Chrome Web Store. Instaluje se ručně přes „Načíst rozbalené“.
 
 ## Rychlý test po instalaci
 

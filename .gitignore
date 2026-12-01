@@ -1,0 +1,23 @@
+# Závislosti (projekt žádné nemá, ale pro jistotu)
+node_modules/
+
+# Tajemství – nikdy necommitovat
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Buildy a balíčky rozšíření
+*.zip
+dist/
+
+# Systém a editory
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Logy
+*.log
