@@ -21,6 +21,7 @@ const el = {
   thumbs: $('thumbs'),
   note: $('note'),
   generate: $('generate'),
+  reset: $('reset'),
   status: $('status'),
 
   preview: $('preview'),
@@ -58,6 +59,7 @@ const el = {
 /** @type {{id:number,name:string,size:number,dataUrl:string}[]} */
 let photos = [];
 let generating = false;
+let filling = false;
 
 // ---------------------------------------------------------------- init
 
@@ -222,6 +224,7 @@ function updateGenerateState() {
 
 function wireListing() {
   el.generate.addEventListener('click', runGenerate);
+  el.reset.addEventListener('click', resetListing);
   el.title.addEventListener('input', updateTitleCount);
 
   el.dohodou.addEventListener('change', () => {
@@ -322,6 +325,43 @@ function updateTitleCount() {
   el.titleCount.textContent = `${el.title.value.length}/50`;
 }
 
+// ---------------------------------------------------------------- reset
+
+function resetListing() {
+  if (generating || filling) return;
+
+  photos = [];
+  renderThumbs();
+
+  el.note.value = '';
+  el.preview.hidden = true;
+  el.report.hidden = true;
+
+  el.title.value = '';
+  el.desc.value = '';
+  el.price.value = '';
+  el.dohodou.checked = false;
+  el.price.disabled = false;
+  el.priceInfo.textContent = '';
+  el.section.value = '';
+  el.category.value = '';
+  el.autoSection.checked = true;
+  el.attachPhotos.checked = true;
+
+  el.uncertain.hidden = true;
+  el.uncertain.replaceChildren();
+  el.warnings.hidden = true;
+  el.warnings.replaceChildren();
+
+  updateTitleCount();
+  updateGenerateState();
+  el.fill.disabled = false;
+  setStatus('Připraveno na další inzerát.');
+
+  el.drop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.drop.focus?.();
+}
+
 // ---------------------------------------------------------------- fill
 
 function buildPayload() {
@@ -394,6 +434,7 @@ async function runFill() {
   }
 
   el.fill.disabled = true;
+  filling = true;
   setStatus('Vyplňuji formulář…');
   el.report.hidden = true;
 
@@ -452,6 +493,7 @@ async function runFill() {
     setStatus(err?.message || 'Vyplnění se nepovedlo.', 'error');
   } finally {
     el.fill.disabled = false;
+    filling = false;
   }
 }
 

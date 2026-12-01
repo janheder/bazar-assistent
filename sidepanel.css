@@ -159,6 +159,9 @@ textarea { resize: vertical; }
 .row { display: flex; gap: 10px; align-items: flex-end; }
 .field-price { flex: 1; }
 
+.row-actions { display: flex; gap: 8px; }
+.row-actions .btn-primary { flex: 1; }
+
 .check { display: flex; align-items: center; gap: 6px; color: var(--fg); }
 .check input { width: 15px; height: 15px; }
 

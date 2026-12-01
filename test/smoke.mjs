@@ -1,0 +1,102 @@
+/**
+ * Rychlý smoke test čistých funkcí (bez prohlížeče).
+ * Spuštění: node test/smoke.mjs
+ */
+
+import { normalizeListing } from '../lib/deepseek.js';
+import { buildRequestBody, BAZOS_SECTIONS } from '../lib/prompt.js';
+
+let failed = 0;
+
+function check(name, condition) {
+  if (condition) {
+    console.log(`ok   ${name}`);
+  } else {
+    failed += 1;
+    console.error(`FAIL ${name}`);
+  }
+}
+
+// --- normalizeListing ---
+const listing = normalizeListing({
+  title: '  iPhone 13 128 GB  ' + 'x'.repeat(80),
+  description: 'Popis.\n- stav: dobrý',
+  section_label: 'Elektro',
+  category_label: 'Mobily a telefony',
+  price_czk: '1200',
+  price_range_czk: [1500, 900],
+  price_note: 'Podle stavu.',
+  condition: 'použité - dobrý stav',
+  keywords: ['iphone', '13', '', 'x'.repeat(100)],
+  uncertain: ['velikost', { field: 'baterie', why: 'není vidět' }, {}],
+  warnings: ['chybí info o baterii'],
+  unknown_key: 'ignorovat',
+});
+
+check('titulek zkrácen na 50 znaků', listing.title.length === 50);
+check('titulek bez okolních mezer', !listing.title.startsWith(' '));
+check('cena převedena na číslo', listing.price === 1200);
+check('rozpětí seřazeno', JSON.stringify(listing.priceRange) === '[900,1500]');
+check('neznámý klíč zahozen', !('unknown_key' in listing));
+check('uncertain má 2 položky', listing.uncertain.length === 2);
+check('uncertain string → field', listing.uncertain[0].field === 'velikost');
+check('prázdný keyword odfiltrován', listing.keywords.length === 3 && listing.keywords.every(Boolean));
+check('keyword zkrácen na 80 znaků', listing.keywords[2].length === 80);
+
+const coerce = normalizeListing({ title: 'T', description: 'D', price_czk: -5, price_range_czk: [0, 0], uncertain: null });
+check('neplatná cena → null', coerce.price === null);
+check('neplatné rozpětí → null', coerce.priceRange === null);
+check('uncertain null → []', Array.isArray(coerce.uncertain) && coerce.uncertain.length === 0);
+
+let threw = false;
+try {
+  normalizeListing({ title: '', description: '' });
+} catch {
+  threw = true;
+}
+check('prázdný titulek vyhodí chybu', threw);
+
+// --- záruka se nesmí nikde objevit ---
+const noWarranty = normalizeListing({
+  title: 'iPhone 13 – bez záruky',
+  description: 'Prodám iPhone 13.\n- stav: dobrý\n- baterie 88 %, záruka neuvedena.\nZáruka neuvedena.',
+  condition: 'použité - dobrý stav',
+  keywords: ['iphone', 'záruka', 'garance'],
+  warnings: ['Záruka neuvedena', 'Chybí info o baterii'],
+});
+
+check('titulek bez zmínky o záruce', noWarranty.title === 'iPhone 13');
+check('popis neobsahuje záruku', !/záruk|garanc|reklamac/i.test(noWarranty.description));
+check('popis zachová ostatní řádky', noWarranty.description.includes('Prodám iPhone 13.'));
+check('věta o záruce odstraněna i uvnitř řádku', noWarranty.description.includes('baterie 88 %'));
+check('podmínka zůstala beze změny', noWarranty.condition === 'použité - dobrý stav');
+check('klíčová slova bez záruky', noWarranty.keywords.length === 1 && noWarranty.keywords[0] === 'iphone');
+check('varování bez záruky', noWarranty.warnings.length === 1 && noWarranty.warnings[0].includes('baterii'));
+
+let warrantyOnlyThrew = false;
+try {
+  normalizeListing({ title: 'Věc', description: 'Záruka neuvedena.' });
+} catch {
+  warrantyOnlyThrew = true;
+}
+check('popis složený jen ze záruky vyhodí chybu', warrantyOnlyThrew);
+
+// --- buildRequestBody ---
+const photos = ['data:image/jpeg;base64,AAA', 'data:image/jpeg;base64,BBB'];
+const body = buildRequestBody({ photos, note: 'Nová, nepoužitá', template: '' });
+const content = body.messages[1].content;
+
+check('model je deepseek-flash', body.model === 'deepseek-flash');
+check('thinking vypnuto', body.thinking?.type === 'disabled');
+check('vynucený JSON', body.response_format?.type === 'json_object');
+check('1 textový blok', content.filter((part) => part.type === 'text').length === 1);
+check('2 obrázkové bloky', content.filter((part) => part.type === 'image_url').length === 2);
+check('poznámka v textu', content[0].text.includes('Nová, nepoužitá'));
+check('počet fotek v textu', content[0].text.includes('Počet přiložených fotek: 2'));
+check('všechny rubriky v system promptu', BAZOS_SECTIONS.every((name) => body.messages[0].content.includes(name)));
+
+if (failed) {
+  console.error(`\n${failed} testů selhalo.`);
+  process.exit(1);
+}
+console.log('\nVšechny smoke testy prošly.');

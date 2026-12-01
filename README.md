@@ -1,0 +1,75 @@
+# Bazar Asistent – Bazos.cz
+
+Chrome rozšíření (Manifest V3), které z nahraných fotek vygeneruje český inzerát a **vyplní** formulář „Přidat inzerát“ na Bazos.cz. Odeslání zůstává na tobě – rozšíření nikdy neklikne na „Odeslat“.
+
+Text i rozpoznání fotek dělá jediný model DeepSeek `deepseek-flash` (umí vision). Cena za jeden inzerát je řádově zlomek centu.
+
+## Instalace
+
+1. Otevři `chrome://extensions`.
+2. Zapni **Vývojářský režim** (vpravo nahoře).
+3. Klikni na **Načíst rozbalené** a vyber složku `C:\Github\bazar-assistent`.
+4. Klikni na ikonu rozšíření – otevře se side panel (Chrome 114+).
+
+Žádný build ani `npm install` není potřeba.
+
+## Nastavení
+
+1. V panelu přejdi na záložku **Nastavení**.
+2. Vlož **DeepSeek API klíč** (z `platform.deepseek.com`) a klikni na **Ověřit klíč**.
+3. Vyplň jméno, telefon a PSČ – použijí se při každém inzerátu.
+4. Volitelně nastav počet fotek (max 10) a šablonu popisu.
+5. Klikni na **Uložit nastavení**.
+
+Heslo inzerátu (`heslobazar`) je ve výchozím stavu vypnuté – ukládat heslo do prohlížeče je zbytečné riziko.
+
+## Použití
+
+1. Na Bazos.cz otevři **Přidat inzerát** a dokonči SMS ověření telefonu (bez něj formulář není vidět).
+2. Otevři side panel rozšíření a přetáhni 1–10 fotek.
+3. Volitelně napiš **Upřesnění** (značka, velikost, vady) – co z fotky nepoznáš.
+4. Klikni na **Vygenerovat inzerát**.
+5. Zkontroluj a uprav titulek, popis, cenu, rubriku a kategorii. Zvýrazněné „nejisté“ údaje model nedomýšlel.
+6. Klikni na **Vyplnit Bazos**.
+7. Zkontroluj formulář a odešli ho ručně.
+8. Pro další inzerát klikni na **Vyprázdnit** – smaže fotky, poznámku i náhled a panel je připravený znovu. Nastavení se nemění.
+
+## Jak to funguje
+
+- Fotky se v panelu zmenší na max. 1280 px, převedou na JPEG a odešlou do DeepSeek API jako base64.
+- Model vrátí striktní JSON: titulek (max 50 znaků), popis, cenu s rozpětím, rubriku, kategorii, klíčová slova, `uncertain` a `warnings`.
+- **Záruka se nikdy neuvádí** – ani „záruka neuvedena“, ani „bez záruky“. Je to zakázané v promptu a navíc pojistka v kódu takové věty z titulku, popisu, klíčových slov i varování odstraní.
+- Rozšíření vyplní pole formuláře, spáruje rubriku a kategorii s reálnými položkami v DOM a přiloží fotky.
+- **Nic se neodesílá.** Žádné `.submit()`, žádný klik na odesílací tlačítko.
+
+## Struktura
+
+```
+manifest.json        MV3, oprávnění storage/sidePanel, host api.deepseek.com + *.bazos.cz
+background.js        volání DeepSeek, drží API klíč mimo stránku
+sidepanel.html/.css/.js  UI panelu (fotky, náhled, nastavení)
+lib/settings.js      nastavení v chrome.storage.local
+lib/image.js         zmenšení fotek a převod na data URL
+lib/prompt.js        system prompt a seznam rubrik
+lib/deepseek.js      API wrapper, retry, validace JSON odpovědi
+content/bazos.js     adaptér formuláře Bazosu (pole, rubrika/kategorie, fotky)
+```
+
+## Známá omezení a rizika
+
+- **Změna rubriky může obnovit stránku.** Panel na to umí navázat (počká na znovunačtení a vyplnění dokončí), ale pokud se stránka přesune jinam, panel tě na to upozorní. Kdyby se to chovalo nečekaně, vypni v náhledu „Vybrat rubriku a kategorii automaticky“.
+- **Placené rubriky** (Služby, Práce) potřebují poukázku – rozšíření na to jen upozorní, nevyplňuje.
+- **Cena nad 50 000 Kč** vyžaduje na Bazosu ověřený telefon shodný s inzerátem.
+- **Kategorie** se načítají až po výběru rubriky. Když se nenačtou do 5 s, vyber kategorii ručně – panel to napíše.
+- **AI může něco splést.** Proto existují `uncertain` a `warnings` a proto se nikdy neodesílá automaticky.
+- **Fotky** se nikam neukládají, drží se jen v paměti panelu. Do DeepSeek API se posílají kvůli rozpoznání.
+- **Podmínky Bazosu:** rozšíření nedělá hromadné postování ani obcházení ověření. Odesílání zůstává ruční.
+
+## Rychlý test po instalaci
+
+1. Bez klíče: „Vygenerovat“ zobrazí výzvu k nastavení a nic nespadne.
+2. „Ověřit klíč“ s platným klíčem → „Klíč funguje.“
+3. 3 fotky + poznámka → titulek max 50 znaků, český popis, cena s rozpětím.
+4. 1 fotka oblečení bez poznámky → velikost je v „Model si není jistý“, ne v popisu jako fakt.
+5. Vyplnění na reálné stránce → rubrika, kategorie, cena, PSČ, jméno, telefon sedí a fotky se přiloží.
+6. Potvrď, že se formulář neodeslal sám.

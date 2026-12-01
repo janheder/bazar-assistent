@@ -6,13 +6,14 @@
 import { getSettings } from './lib/settings.js';
 import { writeListing, verifyKey, DeepSeekError } from './lib/deepseek.js';
 
-chrome.runtime.onInstalled.addListener(() => {
+function enableActionClick() {
   chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
-});
+}
 
-chrome.runtime.onStartup?.addListener(() => {
-  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
-});
+// Aby se panel otevíral klikem na ikonu i po restartu prohlížeče.
+enableActionClick();
+chrome.runtime.onInstalled.addListener(enableActionClick);
+chrome.runtime.onStartup?.addListener(enableActionClick);
 
 function failure(err) {
   if (err instanceof DeepSeekError) {

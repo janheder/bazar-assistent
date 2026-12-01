@@ -32,7 +32,10 @@
           placeholder="Značka, velikost, vady, důvod prodeje – co z fotek nepoznám"></textarea>
       </label>
 
-      <button id="generate" class="btn btn-primary" disabled>Vygenerovat inzerát</button>
+      <div class="row-actions">
+        <button id="generate" class="btn btn-primary" disabled>Vygenerovat inzerát</button>
+        <button id="reset" class="btn" type="button" title="Vyprázdnit fotky a text pro další inzerát">Vyprázdnit</button>
+      </div>
       <p id="status" class="status" role="status"></p>
 
       <div id="preview" class="preview" hidden>
