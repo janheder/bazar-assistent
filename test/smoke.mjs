@@ -182,6 +182,10 @@ check(
   body.messages[0].content.includes('viditelné vady') && body.messages[0].content.includes('oděrky'),
 );
 check(
+  'prompt vyžaduje konkrétní popis stavu',
+  body.messages[0].content.includes('běžné známky používání') && body.messages[0].content.includes('bez škrábanců'),
+);
+check(
   'prompt vyžaduje upozornění na parametry',
   body.messages[0].content.includes('* parametry nemusí být přesné a je dobré si ověřit u výrobce'),
 );
@@ -206,6 +210,10 @@ check(
 check(
   'vinted prompt povoluje popis stavu a vad',
   vintedSystem.includes('viditelné vady') && vintedSystem.includes('oděrky'),
+);
+check(
+  'vinted prompt vyžaduje konkrétní popis stavu',
+  vintedSystem.includes('běžné známky používání') && vintedSystem.includes('bez škrábanců'),
 );
 check(
   'vinted prompt vyžaduje upozornění na parametry',
