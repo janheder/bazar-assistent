@@ -77,6 +77,8 @@ Pro Aukro rozšíření podporuje jen `aukro.cz` (česká verze, měna Kč). Pra
 - počet kusů,
 - místo prodeje a propagace.
 
+Formulář se pozná podle stabilní kotvy `.c-product-add__fill-form__product-info` a pole titulku, ne podle cenového pole – to se v DOM objeví až po přepnutí na „pouze kup teď“. Kdyby se přesto objevila hláška „formulář nenalezen“, pravděpodobně jsi na jednoduchém vystavení (`/jednoduche-vystaveni`); otevři `aukro.cz/vystavit/rozsireny`. Diagnostiku najdeš v konzoli stránky pod `[BazarAsistent] Aukro`.
+
 Panel na Aukru skryje pole rubriky a kategorie i „cenu dohodou“, vynutí pevnou cenu a zobrazí hlášku, co se vyplní a co je potřeba dokončit ručně. Model pro Aukro vrací `section_label` a `category_label` jako `null`, takže se kategorie ani nehádá. Pokud dialog dopravy nepůjde dokončit, panel tě vyzve k ručnímu výběru Zásilkovny.
 
 Stejně jako u ostatních webů platí zákaz zmínky o záruce a **nic se neodesílá** – adaptér nikdy neklikne na „Přejít ke kontrole a rekapitulaci“ ani nevolá `.submit()`.

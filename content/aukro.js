@@ -22,14 +22,53 @@
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const titleInput = () => document.querySelector('#offer-expose-item-name input[type="text"]');
+  // Stabilní kotvy formuláře – Angular mění generované názvy (mat-radio-group-N)
+  // i dostupnost cenového bloku podle zvoleného typu nabídky.
+  const formRoot = () =>
+    document.querySelector('.c-product-add__fill-form__product-info') ||
+    document.querySelector('auk-product-info');
+  const titleInput = () =>
+    document.querySelector('#offer-expose-item-name input[type="text"]') ||
+    document.querySelector('.c-product-add__fill-form__product-info input.enter-name');
   const descriptionEditor = () => document.querySelector('quill-editor .ql-editor[contenteditable="true"]');
-  const priceInput = () => document.querySelector('[data-testid="buyNowPrice"] input[type="number"]');
+  const priceInput = () =>
+    document.querySelector('[data-scrollid="buyNowPrice"] input[type="number"]') ||
+    document.querySelector('[data-testid="buyNowPrice"] input[type="number"]');
   const durationSelect = () => document.querySelector('[data-scrollid="itemDuration"] select');
-  const buyNowRadio = () => document.querySelector('input[name="mat-radio-group-1"][value="1"]');
   const photoInput = () => document.querySelector('auk-photos-picker input[type="file"][multiple]');
 
-  const formReady = () => Boolean(titleInput() && (priceInput() || buyNowRadio()));
+  /** Radio „pouze kup teď“ podle textu – name="mat-radio-group-N" je generované. */
+  const buyNowRadio = () => {
+    for (const button of document.querySelectorAll('mat-radio-group mat-radio-button')) {
+      if (!normalizeText(button.textContent).includes('kup ted')) continue;
+      const input = button.querySelector('input[type="radio"]');
+      if (input) return input;
+    }
+    return document.querySelector('auk-auction-type input[type="radio"][value="1"]');
+  };
+
+  // Jednoduché vystavení má jiný DOM – jen na něj umíme upozornit.
+  const isSimpleForm = () => (location.pathname || '').startsWith('/jednoduche-vystaveni');
+
+  const formReady = () => Boolean(formRoot() && titleInput());
+
+  function notFoundMessage() {
+    if (isSimpleForm()) {
+      return 'Jsi na jednoduchém vystavení. Otevři aukro.cz/vystavit/rozsireny a zkus to znovu.';
+    }
+    return 'Na této stránce není formulář „Vystavit nabídku“. Přihlas se na Aukro a otevři stránku vystavení nabídky (aukro.cz/vystavit/rozsireny).';
+  }
+
+  function logDiagnostics() {
+    console.warn('[BazarAsistent] Aukro: formulář nenalezen', {
+      href: location.href,
+      hasRoot: Boolean(formRoot()),
+      hasTitle: Boolean(titleInput()),
+      hasPrice: Boolean(priceInput()),
+      hasDescription: Boolean(descriptionEditor()),
+      hasAuctionType: Boolean(document.querySelector('auk-auction-type')),
+    });
+  }
 
   function setValue(node, value) {
     const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value');
@@ -200,12 +239,11 @@
   async function fill(payload) {
     const report = { filled: [], warnings: [], skipped: [] };
 
-    if (!formReady()) {
-      return {
-        ok: false,
-        message:
-          'Na této stránce není formulář „Vystavit nabídku“. Přihlas se na Aukro a otevři stránku vystavení nabídky.',
-      };
+    // Angular renderuje formulář asynchronně – chvíli počkáme, než stránku odmítneme.
+    const ready = formReady() || (await waitFor(() => formReady(), 8000));
+    if (!ready) {
+      logDiagnostics();
+      return { ok: false, message: notFoundMessage() };
     }
 
     const listing = payload?.listing || {};
@@ -220,7 +258,7 @@
       report.warnings.push('Volbu „pouze kup teď“ jsem nenašel. Zkontroluj typ nabídky ručně.');
     }
 
-    await waitFor(() => priceInput(), 3000);
+    await waitFor(() => priceInput(), 5000);
 
     // 2. Titulek.
     if (listing.title) {
@@ -247,7 +285,7 @@
     // 4. Cena (u Aukra povinná).
     const price = Number(listing.price);
     if (Number.isFinite(price) && price > 0) {
-      const node = await waitFor(() => priceInput(), 3000);
+      const node = await waitFor(() => priceInput(), 5000);
       if (node) {
         setValue(node, String(Math.round(price)));
         await sleep(120);
